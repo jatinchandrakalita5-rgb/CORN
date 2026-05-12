@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ChillZone Pro | Stable</title>
+  <style>
+    :root { --neon: #00f7ff; --pink: #ff00ff; --bg: #030308; }
+    body { background: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; margin: 0; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+    
+    /* Background must be at -1 so it doesn't block clicks */
+    #particles { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+    header { padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.9); border-bottom: 2px solid var(--neon); z-index: 1000; }
+    
+    /* Search Bar Fix */
+    .search-container { display: flex; gap: 10px; width: 450px; position: relative; }
+    .search-wrapper { position: relative; flex: 1; }
+    input[type="text"] { width: 100%; padding: 12px 20px; border-radius: 30px; border: 1px solid #444; background: #000; color: white; outline: none; }
+    #suggestions-box { position: absolute; top: 110%; left: 0; width: 100%; background: #0a0a0a; border: 1px solid var(--neon); border-radius: 15px; display: none; z-index: 2000; max-height: 200px; overflow-y: auto; }
+    .suggestion-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #222; }
+    .suggestion-item:hover { background: var(--neon); color: black; }
+    .btn-search { padding: 10px 25px; border-radius: 30px; border: none; background: var(--pink); color: white; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    .btn-search:hover { transform: scale(1.05); box-shadow: 0 0 15px var(--pink); }
+
+    main { display: flex; flex: 1; overflow: hidden; }
+    #playlist-side { width: 300px; background: rgba(0,0,0,0.7); padding: 20px; overflow-y: auto; border-right: 1px solid #222; }
+    #player-side { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+
+    /* Player Controls */
+    .controls { display: flex; gap: 30px; align-items: center; margin-top: 20px; z-index: 500; }
+    .btn-circle { width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--neon); color: var(--neon); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 24px; background: transparent; }
+    .play-btn { width: 80px; height: 80px; border-color: var(--pink); color: var(--pink); font-size: 30px; }
+    .btn-circle:hover { background: rgba(0, 247, 255, 0.2); }
+
+    .art-glow { padding: 8px; border-radius: 30px; background: linear-gradient(45deg, var(--neon), var(--pink)); box-shadow: 0 0 40px rgba(0, 247, 255, 0.3); }
+    #big-art { width: 320px; height: 320px; border-radius: 22px; object-fit: cover; }
+    
+    #player { position: absolute; visibility: hidden; width: 1px; height: 1px; }
+
+    /* Status Info */
+    .status-group { position: absolute; bottom: 20px; left: 20px; pointer-events: none; }
+    .yt-status { color: #ff0000; font-size: 11px; font-weight: bold; animation: pulse 2s infinite; margin-bottom: 5px; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+
+<header>
+  <div class="logo" style="font-weight:bold; letter-spacing:2px;">CHILL<span style="color:var(--pink)">ZONE</span></div>
+  <div class="search-container">
+    <div class="search-wrapper">
+      <input type="text" id="search-input" placeholder="Search playlist..." oninput="getSuggestions(this.value)" onkeydown="if(event.key==='Enter') search()">
+      <div id="suggestions-box"></div>
+    </div>
+    <button class="btn-search" onclick="search()">SEARCH</button>
+  </div>
+</header>
+
+<main>
+  <aside id="playlist-side">
+    <div style="font-size: 10px; color: var(--neon); margin-bottom: 15px;">RESULTS</div>
+    <div id="results-list"></div>
+  </aside>
+
+  <section id="player-side">
+    <div class="art-glow"><img id="big-art" src="https://via.placeholder.com/320/111/333?text=ChillZone"></div>
+    <h2 id="big-title" style="margin-top:20px;">Ready to Play</h2>
+    
+    <div class="controls">
+      <div class="btn-circle" onclick="prev()">⏮</div>
+      <div class="btn-circle play-btn" id="p-btn" onclick="toggle()">▶</div>
+      <div class="btn-circle" onclick="next()">⏭</div>
+    </div>
+
+    <div class="status-group">
+      <div class="yt-status">● YOUTUBE CONNECTED</div>
+      <div id="ping-display" style="font-size:11px; color:var(--neon);">PING: --ms</div>
+    </div>
+  </section>
+</main>
+
+<iframe id="player" src="" allow="autoplay; encrypted-media"></iframe>
+
+<script>
+const API_KEY = "AIzaSyCkiv8OYZMoGke5EWCCc4oWuJx8wdLk13c";
+let isPlaying = false;
+
+// 1. Search Logic
+async function search() {
+  const query = document.getElementById("search-input").value;
+  if (!query) return;
+  
+  document.getElementById("suggestions-box").style.display = "none";
+  const list = document.getElementById("results-list");
+  list.innerHTML = "Searching...";
+
+  try {
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(query)}&type=playlist&maxResults=10&key=${API_KEY}`);
+    const data = await res.json();
+    
+    if (data.error) {
+      list.innerHTML = `<span style="color:red">API Error: ${data.error.message}</span>`;
+      return;
+    }
+
+    list.innerHTML = "";
+    data.items.forEach(item => {
+      const div = document.createElement("div");
+      div.style = "padding:12px; background:rgba(255,255,255,0.05); margin-bottom:8px; border-radius:10px; cursor:pointer; font-size:13px;";
+      div.innerHTML = `<strong>${item.snippet.title}</strong><br><small style="color:#777">${item.snippet.channelTitle}</small>`;
+      div.onclick = () => loadVideo(item.id.playlistId, item.snippet.title, item.snippet.thumbnails.high.url);
+      list.appendChild(div);
+    });
+  } catch (err) {
+    list.innerHTML = "Offline or Blocked.";
+  }
+}
+
+// 2. Playback Control
+function loadVideo(id, title, img) {
+  const origin = window.location.origin === "null" ? "*" : window.location.origin;
+  document.getElementById("player").src = `https://www.youtube-nocookie.com/embed/videoseries?list=${id}&enablejsapi=1&autoplay=1&origin=${origin}`;
+  document.getElementById("big-art").src = img;
+  document.getElementById("big-title").innerText = title;
+  isPlaying = true;
+  document.getElementById("p-btn").innerText = "II";
+}
+
+function toggle() {
+  const frame = document.getElementById("player");
+  if (!frame.src) return;
+  const func = isPlaying ? "pauseVideo" : "playVideo";
+  frame.contentWindow.postMessage(JSON.stringify({event: "command", func: func, args: []}), "*");
+  isPlaying = !isPlaying;
+  document.getElementById("p-btn").innerText = isPlaying ? "II" : "▶";
+}
+
+// 3. Suggestions & Ping
+async function getSuggestions(q) {
+  if (q.length < 2) { document.getElementById("suggestions-box").style.display = "none"; return; }
+  const res = await fetch(`https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(q)}`);
+  const data = await res.json();
+  document.getElementById("suggestions-box").innerHTML = data[1].map(t => `<div class="suggestion-item" onclick="setSearch('${t}')">${t}</div>`).join('');
+  document.getElementById("suggestions-box").style.display = "block";
+}
+function setSearch(t) { document.getElementById("search-input").value = t; search(); }
+
+function updatePing() {
+  const start = Date.now();
+  fetch('https://www.google.com/favicon.ico', { mode: 'no-cors' }).then(() => {
+    document.getElementById("ping-display").innerText = `PING: ${Date.now() - start}ms`;
+  });
+}
+setInterval(updatePing, 5000);
+
+// Basic UI setup
+function next() { document.getElementById("player").contentWindow.postMessage(JSON.stringify({event:"command",func:"nextVideo"}), "*"); }
+function prev() { document.getElementById("player").contentWindow.postMessage(JSON.stringify({event:"command",func:"previousVideo"}), "*"); }
+</script>
+</body>
+</html>
