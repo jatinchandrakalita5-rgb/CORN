@@ -23,11 +23,34 @@ body::before {
 .section { display: none; padding: 50px; }
 .active { display: block; }
 h1, h2 { text-shadow: 0 0 5px red, 0 0 10px red, 0 0 20px red; }
-.boxes { display: flex; gap: 25px; }
-.card { flex: 1; background: rgba(0,0,0,0.7); padding: 30px; border-radius: 15px; position: relative; transition: 0.3s; }
+.boxes { display: flex; gap: 25px; flex-wrap: wrap; }
+.card { flex: 1; min-width: 200px; background: rgba(0,0,0,0.7); padding: 30px; border-radius: 15px; position: relative; transition: 0.3s; }
 .card::before { content: ""; position: absolute; inset: -2px; border-radius: 15px; background: linear-gradient(90deg, red, cyan, red); opacity: 0; }
 .card:hover::before { opacity: 1; animation: glow 2s linear infinite; }
 @keyframes glow { 0% { background-position: 0% } 100% { background-position: 200% } }
+
+/* 🚀 NEW 3D NEON PAINT BOX STYLE */
+.nuke-card {
+  border: 1px solid #ff00ff;
+  box-shadow: 0 10px 30px rgba(255, 0, 255, 0.3), inset 0 0 15px rgba(255, 0, 255, 0.2);
+  transform: perspective(1000px) rotateX(5deg);
+  background: linear-gradient(135deg, rgba(20,0,20,0.9), rgba(0,0,0,0.7));
+}
+.nuke-card:hover {
+  transform: perspective(1000px) rotateX(0deg) scale(1.05);
+  box-shadow: 0 0 25px #ff00ff, 0 0 50px cyan;
+  border-color: cyan;
+}
+.buy-opt {
+  margin-top: 15px;
+  display: block;
+  color: #0ff;
+  font-weight: bold;
+  text-decoration: underline;
+  cursor: pointer;
+  text-shadow: 0 0 10px cyan;
+}
+
 button { padding: 10px 20px; background: black; color: white; border: none; border-radius: 10px; cursor: pointer; box-shadow: 0 0 10px red; }
 button:hover { box-shadow: 0 0 20px red; }
 pre { font-size: 14px; }
@@ -37,7 +60,6 @@ pre { font-size: 14px; }
 <body>
 
 <script>
-// THIS PART NOW WORKS BECAUSE INDEX.HTML SAVES THE KEY
 if (!localStorage.getItem("savedUser")) {
   window.location.href = "index.html";
 }
@@ -61,6 +83,19 @@ if (!localStorage.getItem("savedUser")) {
 
 <div id="features" class="section">
   <div class="boxes">
+    <div class="card nuke-card">
+      <h2 style="color: #ff00ff; text-shadow: 0 0 15px #ff00ff;">☢️ DISCORD NUKER</h2>
+      <p style="font-size: 13px; color: #0ff;">NUKE IN FEW SECONDS</p>
+      <pre style="color: #eee;">
+- ONE BY ONE NUKE
+- CAN BAN MEMBERS
+- CHANNEL DELETE
+- ROLE ERASE
+- MASS SPAM
+      </pre>
+      <span class="buy-opt" onclick="show('products')">🛒 BUY OPTION AVAILABLE</span>
+    </div>
+
     <div class="card">
       <h2>24/7 SUPPORT</h2>
       <p>Always available</p>
@@ -86,6 +121,11 @@ SECURE SYSTEM
 
 <div id="products" class="section">
   <h2>Products Coming Soon</h2>
+  <div class="card nuke-card" style="max-width: 300px;">
+     <h2>NUKER PREMIUM</h2>
+     <p>Instant Access After Payment</p>
+     <button onclick="goDiscord()">BUY VIA DISCORD</button>
+  </div>
 </div>
 
 <script>
